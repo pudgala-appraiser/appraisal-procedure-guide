@@ -265,6 +265,7 @@ details.field .field-body .examples strong { margin-right: 4px; }
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
 }
 .nav-btn.secondary { background: var(--bg); color: var(--ink); }
+.nav-row.back-only .nav-btn { flex: 0 0 auto; }   /* 뒤로 단추 하나만 있는 줄 */
 @media (hover: hover) {
   .nav-btn:hover { background: var(--ink-2); border-color: var(--ink-2); }
   .nav-btn.secondary:hover { background: var(--bg); border-color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
@@ -290,7 +291,7 @@ details.field .field-body .examples strong { margin-right: 4px; }
 .modal-header { padding: 18px 18px 0; }
 .modal-title { font-family: var(--serif); font-weight: 500; font-size: 20px; line-height: 1.4; letter-spacing: -.01em; color: var(--ink); }
 .modal-body { padding: 12px 18px; font-size: 14.5px; line-height: 1.65; }
-.modal-footer { padding: 6px 18px 18px; display: flex; gap: 8px; justify-content: flex-end; }
+.modal-footer { padding: 10px 18px 18px; display: flex; gap: 8px; justify-content: flex-end; position: sticky; bottom: 0; background: var(--bg); }   /* 긴 창에서도 닫기 단추가 보이게 */
 
 /* ── 알림 — 먹색 면. 경고는 --mark 면. 모션 없이 바로 나타난다 ── */
 .toast {
@@ -318,6 +319,12 @@ details.field .field-body .examples strong { margin-right: 4px; }
   .choice-btn { gap: 12px; }
   .choice-label { font-size: 17px; }
 }
+/* 아주 좁은 화면(320px) — 머리의 단추 둘(기준·처음)이 제목과 한 줄에 들어가게 */
+@media (max-width: 340px) {
+  .h-brand { font-size: 18px; }
+  .header-actions { gap: 6px; }
+  .header-btn { padding: 4px 10px; }
+}
 </style>
 </head>
 <body class="heritage">
@@ -328,6 +335,7 @@ details.field .field-body .examples strong { margin-right: 4px; }
     <div class="h-sub" lang="en">On-site procedure manual, Korea Heritage Service</div>
     <div class="header-actions">
       <button class="header-btn" id="resumeBtn" style="display:none;" title="저장된 진행 복구">복구</button>
+      <button class="header-btn" id="criteriaBtn" style="display:none;" title="일반동산문화유산 해당 기준 보기">기준</button>
       <button class="header-btn" id="resetBtn" title="처음으로">처음</button>
     </div>
   </header>
@@ -364,7 +372,7 @@ details.field .field-body .examples strong { margin-right: 4px; }
 
 // ────────────────────────────────────────────────
 //  ▼ 배포할 때마다 이 한 줄만 바꾸세요. 화면 맨 아래에 그대로 표시됩니다.
-const APP_VERSION = 'v4.2 · 2026-11-25';
+const APP_VERSION = 'v4.3 · 2026-12-18';
 // ────────────────────────────────────────────────
 (function () {
   const v = document.getElementById('appVersion');
@@ -455,50 +463,26 @@ function showModal(title, bodyHtml, buttons) {
     footer.appendChild(btn);
   });
   document.getElementById('modal').classList.add('active');
+  // 기기의 뒤로가기로 창만 닫히도록 방문 기록을 하나 쌓아 둔다 (닫을 때 되돌린다)
+  if (histOK && !modalHist) { histMark(histDepth, false, true); modalHist = histOK; }
 }
 
-function closeModal() {
+function hideModal() {
   document.getElementById('modal').classList.remove('active');
 }
 
-// ===== 상태 정의 =====
-const STATES = {
+function closeModal() {
+  hideModal();
+  // 창을 열 때 쌓은 방문 기록을 되돌린다 (정리는 popstate에서)
+  if (modalHist && !modalClosing) {
+    modalClosing = true;
+    try { history.back(); } catch (e) { modalHist = false; modalClosing = false; }
+  }
+}
 
-  // ─── 시작 — 일반동산문화유산 판단 기준 ───
-  start: {
-    track: 'checkpoint',
-    crumb: ['시작'],
-    render: () => `
-      ${renderResumeCard()}
-      <div class="card">
-        <div class="card-meta"><span class="card-step">검색대 적발 절차</span></div>
-        <h2 class="card-title">현장 특사경 자격 확인</h2>
-        <p class="card-desc">현장의 특별사법경찰(특사경) 자격 여부를 선택하면 그에 맞는 절차로 진행됩니다.</p>
-        <div class="choice-grid">
-          <button class="choice-btn" onclick="setSjpRole(true)">
-            <span class="choice-icon">特</span>
-            <span class="choice-text">
-              <span class="choice-label">특사경(특별사법경찰관) 위원 현장</span>
-              <span class="choice-desc">본인이 직접 임의제출·인계 진행 가능</span>
-            </span>
-            <span class="choice-arrow">›</span>
-          </button>
-          <button class="choice-btn" onclick="setSjpRole(false)">
-            <span class="choice-icon">非</span>
-            <span class="choice-text">
-              <span class="choice-label">특사경 자격 위원 부재</span>
-              <span class="choice-desc">사범단속팀 호출 또는 경찰 신고 필요</span>
-            </span>
-            <span class="choice-arrow">›</span>
-          </button>
-        </div>
-        <div class="info-box">
-          여기서 '특사경 자격'은 <strong>특별사법경찰관</strong> 지명을 말합니다. 영장 없는 압수(형소법 제216조③·제218조)와 피의자 신문의 주체는 특별사법경찰관이며, 특별사법경찰리는 수사를 보조합니다. 특별사법경찰리만 현장에 있으면 '부재'로 진행하십시오. 지명 여부·직위·담당 범죄는 미리 확인해 두고, 서류에는 직위를 명확히 적습니다.
-        </div>
-      </div>
-
-      <div class="card">
-        <h2 class="card-title">일반동산문화유산 해당 기준</h2>
+// ===== 판단 기준 (시행령 별표 3) — 첫 화면의 본문, 그 뒤 화면에서는 머리의 '기준' 단추로 연다 =====
+function criteriaHtml() {
+  return `
         <p class="card-desc">시행령 별표 3(2024. 7. 23. 개정) 기준입니다. 분야별로 공통기준을 모두 충족하고 추가기준 중 하나 이상을 충족하면 일반동산문화유산으로 봅니다.</p>
 
         <details class="field">
@@ -595,7 +579,58 @@ const STATES = {
           <span class="info-box-title">제외 대상</span>
           수출일·반출일 현재 <strong>생존해 있는 제작자의 작품</strong>은 일반동산문화유산 범위에서 제외됩니다 (시행령 제36조 단서).
         </div>
+  `;
+}
 
+// 제216조 ③ 압수를 거친 사건에서 비협조 트랙으로 넘어가는 단추 (긴급 압수 화면과 그 뒤의 출국 화면)
+function refuseSwitchHtml(lead) {
+  if (!caseState.trail.includes('seize_216')) return '';
+  return `
+        <p class="card-desc" style="margin-top:1rem;">${lead}</p>
+        <div class="nav-row" style="margin-top:0;">
+          <button class="nav-btn secondary" onclick="navigate('refuse')">비협조로 전환 ›</button>
+        </div>`;
+}
+
+// ===== 상태 정의 =====
+const STATES = {
+
+  // ─── 시작 — 일반동산문화유산 판단 기준 ───
+  start: {
+    track: 'checkpoint',
+    crumb: ['시작'],
+    render: () => `
+      ${renderResumeCard()}
+      <div class="card">
+        <div class="card-meta"><span class="card-step">검색대 적발 절차</span></div>
+        <h2 class="card-title">현장 특사경 자격 확인</h2>
+        <p class="card-desc">현장의 특별사법경찰(특사경) 자격 여부를 선택하면 그에 맞는 절차로 진행됩니다.</p>
+        <div class="choice-grid">
+          <button class="choice-btn" onclick="setSjpRole(true)">
+            <span class="choice-icon">特</span>
+            <span class="choice-text">
+              <span class="choice-label">특사경(특별사법경찰관) 위원 현장</span>
+              <span class="choice-desc">본인이 직접 임의제출·인계 진행 가능</span>
+            </span>
+            <span class="choice-arrow">›</span>
+          </button>
+          <button class="choice-btn" onclick="setSjpRole(false)">
+            <span class="choice-icon">非</span>
+            <span class="choice-text">
+              <span class="choice-label">특사경 자격 위원 부재</span>
+              <span class="choice-desc">사범단속팀 호출 또는 경찰 신고 필요</span>
+            </span>
+            <span class="choice-arrow">›</span>
+          </button>
+        </div>
+        <div class="info-box">
+          여기서 '특사경 자격'은 <strong>특별사법경찰관</strong> 지명을 말합니다. 영장 없는 압수(형소법 제216조③·제218조)와 피의자 신문의 주체는 특별사법경찰관이며, 특별사법경찰리는 수사를 보조합니다. 특별사법경찰리만 현장에 있으면 '부재'로 진행하십시오. 지명 여부·직위·담당 범죄는 미리 확인해 두고, 서류에는 직위를 명확히 적습니다.
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">일반동산문화유산 해당 기준</h2>
+        ${criteriaHtml()}
       </div>
       <div class="info-box">
 체크항목·체크 시각·진행 위치는 이 기기에만 저장됩니다(localStorage). 화면이 새로 열려도 첫 화면에서 이어서 할 수 있고, "처음" 버튼으로 언제든 삭제됩니다.
@@ -682,6 +717,9 @@ const STATES = {
             <span class="choice-arrow">›</span>
           </button>
         </div>
+        <div class="nav-row back-only">
+          <button class="nav-btn secondary" onclick="goBack()">‹ 뒤로</button>
+        </div>
       </div>
       `;
     },
@@ -740,6 +778,18 @@ const STATES = {
           { id:'memo', label:'거부 사실 및 감정 결과 메모', meta:[{type:'form', text:'권장'}] },
         ])}
 
+        <p class="card-desc" style="margin-top:1rem;">재시도·고지 뒤 화주가 작성에 응하면 정상 절차로 돌아갑니다.</p>
+        <div class="choice-grid">
+          <button class="choice-btn" onclick="goBack()">
+            <span class="choice-icon">協</span>
+            <span class="choice-text">
+              <span class="choice-label">신청서 작성에 응함</span>
+              <span class="choice-desc">정상 절차로 복귀 · 신청서 작성·감정 화면으로</span>
+            </span>
+            <span class="choice-arrow">›</span>
+          </button>
+        </div>
+
         <p class="card-desc" style="margin-top:1rem;">위원의 직권 감정 결과에 따라 절차가 갈립니다.</p>
         <div class="choice-grid">
           <button class="choice-btn success" onclick="tryNavigate('release', 'release_refused', ['retry','risk_notice','ex_officio_appraisal'])">
@@ -758,6 +808,9 @@ const STATES = {
             </span>
             <span class="choice-arrow">›</span>
           </button>
+        </div>
+        <div class="nav-row back-only">
+          <button class="nav-btn secondary" onclick="goBack()">‹ 뒤로</button>
         </div>
       </div>
     `
@@ -818,6 +871,9 @@ const STATES = {
             </span>
             <span class="choice-arrow">›</span>
           </button>
+        </div>
+        <div class="nav-row back-only">
+          <button class="nav-btn secondary" onclick="goBack()">‹ 뒤로</button>
         </div>
       </div>
     `
@@ -899,6 +955,9 @@ const STATES = {
             <span class="choice-arrow">›</span>
           </button>
         </div>
+        <div class="nav-row back-only">
+          <button class="nav-btn secondary" onclick="goBack()">‹ 뒤로</button>
+        </div>
       </div>
       `;
     }
@@ -922,6 +981,8 @@ const STATES = {
         <div class="info-box">
           검색대 현장 절차는 여기서 종료됩니다. 압수한 물품을 감정관실로 가져와 사후 처리를 진행합니다.
         </div>
+
+        ${refuseSwitchHtml('출국 도중 추가 비협조가 발생한 경우:')}
 
         <div class="nav-row">
           <button class="nav-btn secondary" onclick="goBack()">‹ 뒤로</button>
@@ -949,6 +1010,8 @@ const STATES = {
         <div class="info-box">
           검색대 현장 절차는 여기서 종료됩니다. 압수한 물품을 감정관실로 가져와 사후 처리를 진행합니다.
         </div>
+
+        ${refuseSwitchHtml('출국 도중 추가 비협조가 발생한 경우:')}
 
         <div class="nav-row">
           <button class="nav-btn secondary" onclick="goBack()">‹ 뒤로</button>
@@ -1032,6 +1095,10 @@ const STATES = {
             </span>
             <span class="choice-arrow">›</span>
           </button>
+        </div>
+        ${refuseSwitchHtml('추가 비협조가 발생한 경우:')}
+        <div class="nav-row back-only">
+          <button class="nav-btn secondary" onclick="goBack()">‹ 뒤로</button>
         </div>
       </div>
       `;
@@ -1119,6 +1186,8 @@ const STATES = {
         { id:'notify_policy', label:'문화유산정책과 보고', meta:[{type:'warn', text:'필수'}] },
         { id:'notify_offices', label:'다른 감정관실 통보', meta:[{type:'law', text:'운영규정 제11조①'}] },
         { id:'handover_form', label:'사범단속팀 특사경에게 인계 (사법기관 고발 절차 개시 · 인계인수서 + 원본 서류·물품)', meta:[{type:'warn', text:'필수'}, {type:'form', text:'붙임 4 (인계인수서)'}, {type:'law', text:'운영규정 제10조② / 법 제90조②'}] },
+        // 제216조 ③ 압수를 거친 사건에서만 — 선택 항목(체크하면 요약에 시각이 남는다)
+        ...(caseState.trail.includes('seize_216') ? [{ id:'warrant_216', label:"사후 영장 — 인계 때 '제216조 ③ 압수 사건'임을 밝히고 영장 신청을 확인", meta:[{type:'form', text:'선택'}, {type:'law', text:'형소법 제216조③'}] }] : []),
         { id:'safekeep', label:'인계 전까지 감정관실 유물보관장 보관' },
       ];
       const requiredIds = items.filter(it => (it.meta || []).some(m => m.type === 'warn' && m.text === '필수')).map(it => it.id);
@@ -1213,7 +1282,7 @@ function renderChecklist(stateId, items) {
 // 트랙·특사경·분기 라벨을 한 곳에서 계산 (요약·복사에서 공용)
 function computeCaseLabels() {
   const t = caseState.track;
-  const trackLabel = t === 'checkpoint' ? '검색대 — 일반동산 적발' : '—';
+  const trackLabel = t === 'checkpoint' ? '검색대 — 미신청 동산 발견' : '—';   // 판별 결과와 무관한 이름 (비문화유산으로 끝난 사건도 같은 줄을 쓴다)
   const sjpLabel = caseState.is_sjp === true ? '특사경 본인'
                    : caseState.is_sjp === false ? '특사경 부재'
                    : '—';
@@ -1222,9 +1291,12 @@ function computeCaseLabels() {
   const wasReleased = caseState.trail.includes('release');
   const wasReleasedRefused = caseState.trail.includes('release_refused');
   const prefix = wasReleasedRefused ? '신청서 거부 → ' : '';
+  // 전면 거부 화면은 자격에 따라 다르다 — 특사경 본인: 현행범 체포 검토 / 부재: 경찰 신고
+  const refuseLabel = caseState.is_sjp === false ? '전면 거부 · 경찰 신고' : '전면 거부 · 현행범 검토';
+  const seizeLabel = '임의제출 거부 · 제216조③ 압수';
   const branchLabel = wasReleased ? prefix + '비문화유산 판별 · 출국'
-                      : wasRefused ? prefix + '전면 거부 · 현행범 검토'
-                      : wasSeized ? prefix + '임의제출 거부 · 제216조③ 압수'
+                      : wasRefused ? prefix + (wasSeized ? seizeLabel + ' → ' : '') + refuseLabel
+                      : wasSeized ? prefix + seizeLabel
                       : caseState.trail.includes('cooperate') ? prefix + '임의제출 동의'
                       : '—';
   return { trackLabel, sjpLabel, branchLabel };
@@ -1302,8 +1374,9 @@ function renderSummary() {
         <p class="card-note">시각은 항목을 체크한 때입니다. 실제 조치 시각과 다르면 경위서에는 실제 시각을 적으십시오.${hasOffPath ? ' "되돌아간 분기"는 뒤로 돌아가 다른 경로를 택하기 전에 체크한 항목입니다.' : ''}</p>
       </div>
       <div class="nav-row">
+        <button class="nav-btn secondary" onclick="goBack()">‹ 뒤로</button>
         <button class="nav-btn secondary" onclick="copyReport()">요약 복사</button>
-        <button class="nav-btn primary" onclick="if(confirm('새 사건으로 진행하시겠습니까? 현재 기록은 삭제됩니다.')){clearState();navigate('start');}">새 사건 ›</button>
+        <button class="nav-btn primary" onclick="newCase()">새 사건 ›</button>
       </div>
     </div>
   `;
@@ -1332,6 +1405,26 @@ function renderState(stateId) {
   window.scrollTo(0, 0);
   if (state.onMount) state.onMount();
   document.getElementById('resumeBtn').style.display = (stateId === 'start' && resumableCase()) ? '' : 'none';
+  document.getElementById('criteriaBtn').style.display = stateId === 'start' ? 'none' : '';   // 첫 화면에는 기준이 본문에 있다
+}
+
+// ── 기기의 뒤로가기와 잇기 ──
+// 한 화면 나아갈 때마다 방문 기록을 하나 쌓는다. 기기의 뒤로가기와 화면의 '‹ 뒤로'는 그 기록을 하나 되돌리고,
+// 앱은 그만큼 앞 화면으로 물러난다. 첫 화면에서 한 번 더 누르면 앱을 나간다.
+// 지킬 것: 방문 기록은 누르는 동안에만, 한 번 누를 때 하나만 쌓는다. 누름 없이 쌓인 기록은
+// 브라우저가 뒤로가기에서 건너뛰므로(크롬), 한꺼번에 여럿을 쌓으면 한 번에 여러 화면을 물러나게 된다.
+const HIST_ID = 'apg' + Date.now().toString(36);   // 이번에 연 화면의 표지 — 새로고침 전에 쌓인 기록과 구별한다
+let histDepth = 0;         // 쌓아 둔 방문 기록 수. 이어서 연 사건에서는 경로(trail)보다 얕을 수 있다
+let histOK = true;         // 방문 기록을 쓸 수 없는 환경이면 false — 화면의 단추만으로 움직인다
+let histRewind = null;     // 첫 화면까지 되감은 뒤 할 일
+let modalHist = false;     // 창을 열 때 쌓은 방문 기록이 남아 있는가
+let modalClosing = false;  // 그 기록을 되돌리는 중인가
+
+function histMark(n, replace, modal) {
+  const mark = { apg: HIST_ID, n: n };
+  if (modal) mark.m = true;
+  try { history[replace ? 'replaceState' : 'pushState'](mark, ''); }
+  catch (e) { histOK = false; }
 }
 
 function navigate(stateId) {
@@ -1341,10 +1434,53 @@ function navigate(stateId) {
   if (state.track && !caseState.track) caseState.track = state.track;
 
   caseState.trail.push(stateId);
-  // 'start' 화면은 진행 시작 전이므로 저장하지 않음 (이전 saved 보존)
-  if (stateId !== 'start') saveState();
+  // 'start' 화면은 진행 시작 전이므로 저장하지 않음 (이전 saved 보존). 방문 기록도 쌓지 않는다
+  if (stateId !== 'start') {
+    saveState();
+    if (histOK) histMark(++histDepth);
+  }
 
   renderState(stateId);
+}
+
+// 한 화면 뒤로. 방문 기록은 건드리지 않는다 — 화면 단추는 goBack(), 기기의 뒤로가기는 popstate가 부른다
+function stepBack() {
+  if (caseState.trail.length <= 1) return;
+  caseState.trail.pop();
+  const prev = caseState.trail[caseState.trail.length - 1];
+  if (prev !== 'start') saveState();   // 첫 화면까지 물러난 것은 저장하지 않는다 — 닫았다 열면 그 앞 화면에서 이어진다
+  renderState(prev);
+}
+
+window.addEventListener('popstate', e => {
+  const s = e.state;
+  if (histRewind) { const after = histRewind; histRewind = null; histDepth = 0; modalHist = false; modalClosing = false; after(); return; }
+  if (modalHist) {   // 창을 열 때 쌓은 기록에서 물러났다 — 창만 닫고 화면은 제자리
+    modalHist = false; modalClosing = false; hideModal();
+    if (s && s.apg === HIST_ID && s.n === histDepth) return;
+  }
+  if (!s || s.apg !== HIST_ID) {   // 새로고침 전에 쌓인 기록 — 앱에서 나가는 길이므로 계속 물러난다
+    if (histDepth === 0) { try { history.back(); } catch (err) {} }
+    else { while (histDepth > 0) { histDepth--; stepBack(); } }
+    return;
+  }
+  if (s.n < histDepth) { while (histDepth > s.n) { histDepth--; stepBack(); } }
+  else if (s.n > histDepth) { try { history.back(); } catch (err) {} }   // '앞으로'는 받지 않는다 — 제자리로
+});
+
+// 이어서 연 사건은 방문 기록이 경로보다 얕다. 무엇이든 누를 때마다 하나씩 채워, 기기의 뒤로가기가 그만큼 더 물러나게 한다
+document.addEventListener('click', () => {
+  if (histOK && !modalHist && !histRewind && caseState.trail.length - 1 > histDepth) histMark(++histDepth);
+});
+
+// 첫 화면으로. 쌓인 방문 기록을 되감은 뒤 after()를 하고 첫 화면을 그린다 ('처음', '새 사건', '지우고 새로 시작')
+function toStart(after) {
+  const done = () => { if (after) after(); caseState.trail = []; navigate('start'); };
+  if (histOK && histDepth > 0) {
+    histRewind = done;
+    try { history.go(-histDepth); } catch (e) { histRewind = null; histDepth = 0; done(); return; }
+    setTimeout(() => { if (histRewind === done) { histRewind = null; histDepth = 0; done(); } }, 500);   // 되감기가 오지 않아도 진행
+  } else { histDepth = 0; done(); }
 }
 
 // 필수 항목 체크 검증 후 진행. 미체크 시 토스트 + 시각 강조
@@ -1368,11 +1504,20 @@ function tryNavigate(targetState, stateId, requiredIds) {
   navigate(targetState);
 }
 
+// 자격에 따라 항목이 달라지는 화면의 체크 — 뒤로 돌아와 자격을 바꾸면 지운다
+const ROLE_BOUND = ['heritage_confirmed.rights_inquiry', 'cooperate.', 'seize_216.', 'refuse_sjp.', 'refuse_nonsjp.'];
+
 // 특사경 역할 설정 후 진행
 function setSjpRole(isSjp) {
   if (resumableCase()) {
     if (!confirm('이 기기에 저장된 진행 중 사건이 있습니다. 새 사건을 시작하면 그 기록은 지워집니다. 계속하시겠습니까?')) return;
     try { localStorage.removeItem('appraisal_case'); } catch (e) {}
+  }
+  if (caseState.is_sjp !== null && caseState.is_sjp !== isSjp) {
+    const bound = k => ROLE_BOUND.some(p => k.startsWith(p));
+    const n = Object.keys(caseState.checks).filter(k => caseState.checks[k] && bound(k)).length;
+    if (n && !confirm(`자격을 바꾸면 자격에 따라 내용이 달라지는 화면(임의제출·압수·비협조)의 체크 ${n}건이 지워집니다. 계속하시겠습니까?`)) return;
+    [caseState.checks, caseState.checkLabels, caseState.checkTimes].forEach(o => Object.keys(o || {}).forEach(k => { if (bound(k)) delete o[k]; }));
   }
   caseState.is_sjp = isSjp;
   // 사건 시작 시각 — 앱을 열어둔 시각이 아니라 실제 절차 진입 시점에 기록
@@ -1381,14 +1526,13 @@ function setSjpRole(isSjp) {
 }
 
 function goBack() {
-  if (caseState.trail.length <= 1) {
-    caseState.trail = [];   // 'start' 중복 축적 방지
-    navigate('start');
-    return;
-  }
-  caseState.trail.pop(); // remove current
-  const prev = caseState.trail.pop();
-  navigate(prev);
+  if (histOK && histDepth > 0) history.back();   // 실제로 물러나는 일은 popstate에서 한다
+  else stepBack();
+}
+
+function newCase() {
+  if (!confirm('새 사건으로 진행하시겠습니까? 현재 기록은 삭제됩니다.')) return;
+  toStart(clearState);
 }
 
 function renderBreadcrumb(state) {
@@ -1456,25 +1600,26 @@ function copyReport() {
 
 document.getElementById('resetBtn').onclick = () => {
   // 절차에 들어가지 않은 첫 화면에서는 지울 것이 없음 — 저장된 다른 사건은 첫 화면 카드에서만 지움
-  if (!caseState.startedAt) { caseState.trail = []; navigate('start'); return; }
+  if (!caseState.startedAt) { toStart(); return; }
   if (!confirm('진행 중인 사건이 있습니다. 처음으로 돌아가면 삭제됩니다. 계속하시겠습니까?')) return;
-  clearState();
-  navigate('start');
+  toStart(clearState);
 };
+
+document.getElementById('criteriaBtn').onclick = () => showModal('일반동산문화유산 해당 기준', criteriaHtml());
 
 function resumeCase() {
   const saved = resumableCase();
   if (!saved) { showToast('복구할 진행 상태가 없습니다', 'warn'); return; }
   caseState = saved;
   const lastState = saved.trail[saved.trail.length - 1];
+  // 방문 기록은 여기서 한꺼번에 쌓지 않는다 — 이 누름에서 하나, 그 뒤 누를 때마다 하나씩 채워진다(위의 click 듣개)
   renderState(STATES[lastState] ? lastState : 'arrival');
   showToast('이전 진행 상태를 복구했습니다', 'success');
 }
 
 function discardSaved() {
   if (!confirm('저장된 사건 기록을 지우고 새로 시작합니다. 계속하시겠습니까?')) return;
-  clearState();
-  navigate('start');
+  toStart(clearState);
 }
 
 document.getElementById('resumeBtn').onclick = resumeCase;
@@ -1492,8 +1637,17 @@ document.addEventListener('keydown', e => {
 // 시작
 (function init() {
   // 저장된 진행 중 사건이 있으면 첫 화면 맨 위 카드와 헤더 '복구' 버튼으로 이어서 할 수 있음
+  histMark(0, true);
   navigate('start');
 })();
+
+// 통신이 끊겨도 다시 열리게 — 화면 파일과 글꼴을 기기에 저장해 둔다 (sw.js). 통신이 되면 늘 최신 판을 받아 온다
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  window.addEventListener('load', () => {
+    try { navigator.serviceWorker.register('sw.js').catch(() => {}); }
+    catch (e) { /* 미리보기 틀처럼 저장 기능을 쓸 수 없는 곳 — 저장 없이 그대로 쓴다 */ }
+  });
+}
 </script>
 
 </body>
